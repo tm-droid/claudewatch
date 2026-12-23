@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import http from 'node:http';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -267,7 +269,7 @@ test('API: auth, lockout, state, stream, permission round trip over HTTP', async
 });
 
 test('addHooks/removeHooks keep the person’s own hooks and are idempotent', async () => {
-  const { addHooks, removeHooks } = await import('../src/install.js');
+  const { addHooks, removeHooks, stableNode } = await import('../src/install.js');
   const mine = { hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'echo hi' }] }], PreToolUse: [{ matcher: 'Read', hooks: [{ type: 'command', command: 'x' }] }] }, model: 'opus' };
   const once = addHooks(mine, 7861, 'ff');
   const twice = addHooks(once, 7861, 'ff');
@@ -276,5 +278,25 @@ test('addHooks/removeHooks keep the person’s own hooks and are idempotent', as
   assert.equal(once.hooks.Stop[0].hooks[0].timeout, 600);
   assert.equal(once.allowedHttpHookUrls, undefined);
   assert.deepEqual(removeHooks(twice), mine);
-  assert.deepEqual(addHooks({ allowedHttpHookUrls: [] }, 7861, 'ff').allowedHttpHookUrls, ['http://127.0.0.1:7861/hook/ff']);
+  const old = { hooks: { Stop: [{ hooks: [{ type: 'http', url: 'http://127.0.0.1:7861/hook/ff', timeout: 600 }] }] } };
+  assert.deepEqual(removeHooks(old), {}); // what earlier versions installed
+
+  const cellar = '/opt/homebrew/Cellar/node/26.12.1/bin/node';
+  assert.equal(stableNode(cellar, () => true), '/opt/homebrew/opt/node/bin/node');
+  assert.equal(stableNode(cellar, () => false), cellar);
+  assert.equal(stableNode('/usr/local/bin/node', () => true), '/usr/local/bin/node');
+});
+
+test('a hook answers through curl, and says nothing when the relay is down', async () => {
+  const { hookCommand } = await import('../src/install.js');
+  const run = (port) => new Promise((resolve) => {
+    const p = execFile('sh', ['-c', hookCommand(port, 'ff', 5)], (err, out, errOut) => resolve({ code: err?.code ?? 0, out, errOut }));
+    p.stdin.end('{"a":1}');
+  });
+  const server = http.createServer((req, res) => req.pipe(res));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  assert.deepEqual(await run(port), { code: 0, out: '{"a":1}', errOut: '' });
+  await new Promise((r) => server.close(r));
+  assert.deepEqual(await run(port), { code: 0, out: '', errOut: '' });
 });

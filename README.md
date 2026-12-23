@@ -9,7 +9,7 @@ Follow and steer every Claude Code session (CLI and desktop app, all projects) f
 
 ```
 Claude Code ──writes──> ~/.claude/projects/**/*.jsonl ──tail──┐
-     └── http hooks ──> 127.0.0.1:7861/hook/<secret> ─────────> relay (Node, launchd)
+     └── curl hooks ──> 127.0.0.1:7861/hook/<secret> ─────────> relay (Node, launchd)
                                                                   │ 127.0.0.1:7860 /api (bearer token)
                                      Tailscale Funnel (HTTPS) ────┘
 Apple Watch app ⇄ HTTPS + SSE        iPhone app: confirms the pairing link, syncs it to the watch

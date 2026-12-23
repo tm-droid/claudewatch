@@ -6,7 +6,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, saveConfig, newSecrets, HOME } from '../src/config.js';
-import { addHooks, removeHooks, pairLink, launchdPlist } from '../src/install.js';
+import { addHooks, removeHooks, pairLink, launchdPlist, stableNode } from '../src/install.js';
 
 const SCRIPT = fileURLToPath(import.meta.url);
 const SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
@@ -125,7 +125,7 @@ const commands = {
     say(`✓ Hooks added to ${SETTINGS} (backup: settings.json.claudewatch-backup)`);
 
     fs.mkdirSync(path.dirname(PLIST), { recursive: true });
-    fs.writeFileSync(PLIST, launchdPlist({ node: process.execPath, script: SCRIPT, logFile: LOG }));
+    fs.writeFileSync(PLIST, launchdPlist({ node: stableNode(process.execPath), script: SCRIPT, logFile: LOG }));
     launchd('load');
     say(`✓ Relay running in the background (log: ${LOG})`);
 
